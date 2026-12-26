@@ -1,5 +1,7 @@
 # RestVPN
 
+[Русский](#быстрый-запуск) · [English](#english) · [Releases](https://github.com/r3stless222/RestVPN/releases)
+
 Компактный клиент для Windows x64 на Tauri 2, Rust, React, TypeScript и Tailwind CSS 4. Окно 420 × 680 с собственным заголовком и Acrylic. Если Windows не поддерживает эффект, приложение пробует Mica и сохраняет тёмный фон.
 
 ## Быстрый запуск
@@ -118,4 +120,68 @@ cargo test
 ```powershell
 $env:SING_BOX_EXE = (Resolve-Path .\src-tauri\binaries\sing-box.exe).Path
 cargo test -- --include-ignored
+```
+
+---
+
+## English
+
+RestVPN is a portable Windows x64 VPN client powered by sing-box. Import your provider’s subscription, choose a server or let RestVPN select one by latency, and manage the connection from the system tray.
+
+**You need your own server or subscription.** RestVPN does not provide VPN access.
+
+### Getting started
+
+1. Download **RestVPN-Windows-x64.zip** from [Releases](https://github.com/r3stless222/RestVPN/releases). The two source code archives are for developers.
+2. Extract the entire folder and keep the `binaries` directory next to `RestVPN.exe`. The app requires Microsoft Edge WebView2 Runtime.
+3. Run `RestVPN.exe`. You can switch to English under **Настройки → Язык → English**.
+4. Open **Servers** and paste a share link from the clipboard or add a subscription URL. Choose a server on the home screen and click **Connect**.
+
+![RestVPN with sample data](RestVPN-preview.png)
+
+### Routing and connection modes
+
+| Mode | How it works |
+| --- | --- |
+| Global | Routes captured traffic through the VPN, with exceptions for local networks and the VPN endpoint. |
+| Smart bypass | Sends Russian domains and IP ranges directly using GeoSite and GeoIP. Other destinations use the VPN. |
+| Proxy only | Provides HTTP and SOCKS5 at `127.0.0.1:2080`. Configure each application manually. |
+| System proxy | Applies Windows proxy settings to applications that honor them. |
+| TUN | Routes traffic through a virtual network adapter. RestVPN prompts for administrator privileges when needed. |
+
+Smart bypass uses local DNS for Russian domains or Yandex DNS over HTTPS in TUN mode. Other public names are resolved through DNS over HTTPS inside the VPN. The VPN endpoint itself is resolved directly. Applications that resolve names independently can bypass proxy DNS handling.
+
+RestVPN downloads Russian rule sets on first launch, checks for daily updates and keeps validated copies locally. Bundled rules are available offline.
+
+### Everyday use
+
+- Closing the window keeps the connection running in the system tray. Right-click the tray icon to connect, disconnect or exit. Windows startup and silent startup are optional.
+- Subscriptions refresh at launch and every six hours. Manual refresh is available in **Servers**. Reordering the list preserves the selected server.
+- Supported profiles include VLESS with Reality and Vision, VMess, Trojan, Hysteria 2, Shadowsocks and TUIC. XHTTP profiles are listed but cannot connect with the bundled core.
+- Auto-select ranks servers by latency and checks HTTPS connectivity through up to five candidates. Select UDP-only servers manually if they do not respond to TCP probes.
+- If the core crashes, RestVPN restores the previous proxy settings and tries to reconnect up to five times. Disconnecting cancels recovery. **There is no kill switch.** Traffic may go directly over your network during an interruption.
+
+### Privacy
+
+Windows DPAPI protects saved profiles and subscription URLs. HTTPS subscription requests include a provider-specific hardware identifier derived from the Windows MachineGuid and provider domain. The original MachineGuid is not sent. Your provider may count RestVPN as another device.
+
+The app uses api64.ipify.org for public IP checks and www.gstatic.com for connectivity checks. Logs can contain destination addresses. Remove sensitive information before sharing diagnostic output.
+
+### Building on Windows
+
+Install Node.js 24, stable Rust for MSVC, Visual Studio C++ x64 build tools, Windows SDK and WebView2. From the repository root, run the following in PowerShell.
+
+```powershell
+npm ci
+& .\src-tauri\binaries\download-sing-box.ps1
+npm run tauri -- dev
+```
+
+Exit RestVPN from the tray before packaging. Run `npm run release` to build the Windows executable, portable ZIP and SHA-256 checksum. The browser preview uses simulated connections.
+
+```powershell
+cargo check --locked
+npm run build
+$env:SING_BOX_EXE = (Resolve-Path .\src-tauri\binaries\sing-box.exe).Path
+cargo test --locked -- --include-ignored
 ```
