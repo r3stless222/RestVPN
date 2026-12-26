@@ -121,14 +121,14 @@ async fn probe(
     Ok(ping::measure(servers, http).await)
 }
 
-fn ip_client(connected: bool) -> Result<reqwest::Client, String> {
+fn ip_client(port: Option<u16>) -> Result<reqwest::Client, String> {
     let mut client = reqwest::Client::builder()
         .no_proxy()
         .timeout(Duration::from_secs(6))
         .redirect(reqwest::redirect::Policy::none());
-    if connected {
-        let proxy = reqwest::Proxy::all(format!("http://127.0.0.1:{PROXY_PORT}"))
-            .map_err(|e| e.to_string())?;
+    if let Some(port) = port {
+        let proxy =
+            reqwest::Proxy::all(format!("http://127.0.0.1:{port}")).map_err(|e| e.to_string())?;
         client = client.proxy(proxy);
     }
     client.build().map_err(|_| "Недоступен HTTP-клиент".into())
@@ -136,8 +136,8 @@ fn ip_client(connected: bool) -> Result<reqwest::Client, String> {
 
 const TUNNEL_ERROR: &str = "Нет ответа через VPN. Проверьте сервер, параметры и журнал.";
 
-async fn check_tunnel() -> Result<(), String> {
-    let client = ip_client(true)?;
+async fn check_tunnel(port: u16) -> Result<(), String> {
+    let client = ip_client(Some(port))?;
     let ip = async {
         let response = client.get("https://api64.ipify.org").send().await.ok()?;
         response
@@ -167,7 +167,7 @@ async fn check_tunnel() -> Result<(), String> {
 #[tauri::command]
 async fn current_ip(state: State<'_, Session>) -> Result<String, String> {
     let connected = state.connection.lock().await.active.is_some();
-    let ip = ip_client(connected)?
+    let ip = ip_client(connected.then_some(PROXY_PORT))?
         .get("https://api64.ipify.org")
         .send()
         .await

@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, net::IpAddr, time::Duration};
 use url::Url;
 use uuid::Uuid;
+mod groups;
 
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_SERVERS: usize = 1_000;
@@ -21,14 +22,18 @@ pub struct Server {
     pub host: String,
     pub port: u16,
     pub outbound: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<Vec<Server>>,
 }
 
 impl Server {
     pub fn unsupported(&self) -> bool {
-        self.outbound
-            .pointer("/transport/type")
-            .and_then(Value::as_str)
-            == Some("xhttp")
+        self.members.as_ref().is_some_and(Vec::is_empty)
+            || self
+                .outbound
+                .pointer("/transport/type")
+                .and_then(Value::as_str)
+                == Some("xhttp")
     }
 }
 
@@ -132,6 +137,10 @@ pub async fn fetch_subscription(
     servers.retain(|s| !hwid_notice(s));
     if servers.is_empty() {
         return Err("Провайдер вернул сообщение о HWID вместо серверов. Проверьте HTTPS-ссылку и лимит устройств.".into());
+    }
+    if url.scheme() == "https" && groups::has_placeholders(&servers) {
+        let json = groups::download(&client, &url).await?;
+        groups::merge(&mut servers, &json)?;
     }
     let metadata = crate::provider::parse(
         response.headers(),
@@ -597,6 +606,7 @@ fn server(input: &Value) -> Result<Server, String> {
         host,
         port,
         outbound: out,
+        members: None,
     })
 }
 

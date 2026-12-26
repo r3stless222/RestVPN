@@ -99,6 +99,7 @@ mod tests {
             host: host.into(),
             port,
             outbound: serde_json::json!({}),
+            members: None,
         }
     }
 

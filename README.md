@@ -85,6 +85,8 @@ Windows Job Object ограничивает очистку дочерними п
 
 Если старая версия сохранила сообщение про HWID вместо серверов, клиент скроет служебный узел и повторит загрузку при запуске. Для ручной проверки откройте **Серверы → Обновить**.
 
+Если несколько записей HTTPS-подписки используют одинаковые параметры Shadowsocks на порту 1234 и среди них есть «Автовыбор», RestVPN запрашивает по той же ссылке JSON с заголовком совместимости Happ/RestVPN. Клиент сопоставляет профили по названию и берёт узлы VLESS Reality (TCP или gRPC) из первой группы балансировки. При подключении он проверяет до трёх узлов одновременно и выбирает первый, через который проходит HTTPS. Сложные правила Xray и распределение трафика по нескольким узлам не поддерживаются.
+
 - Поддержаны `vless://` с XTLS-RPRX-Vision и Reality, `vmess://`, `trojan://`, `hy2://`, `hysteria2://`, `ss://` и `tuic://`. Для Hysteria 2 используется QUIC. XHTTP и Hysteria 2 с pinSHA256 пока не поддерживаются.
 - Можно вставить несколько URI по одному на строку, Base64, массив ссылок в JSON или объект с `outbounds`, `servers`, `links`, `urls`, `proxies`, `data`. При смешанном списке импортируются поддерживаемые записи. Ограничение на один источник составляет 2 МиБ и 1000 серверов.
 - Используйте доверенные подписки HTTPS. HTTP также поддержан. При явно указанных `insecure=1` и `allowInsecure=1` проверка TLS для соответствующего сервера отключается. Такие профили помечены в интерфейсе.
@@ -157,6 +159,7 @@ RestVPN downloads Russian rule sets on first launch, checks for daily updates an
 
 - Closing the window keeps the connection running in the system tray. Right-click the tray icon to connect, disconnect or exit. Windows startup and silent startup are optional.
 - Subscriptions refresh at launch and every six hours. Manual refresh is available in **Servers**. Reordering the list preserves the selected server.
+- For repeated Shadowsocks placeholders on port 1234 labelled «Автовыбор», RestVPN requests JSON from the same HTTPS subscription URL using a Happ/RestVPN compatibility header. It matches profiles by name and checks up to three VLESS Reality nodes (TCP or gRPC) concurrently from the first balancing group. The first node to pass HTTPS checks is used for the session. Custom Xray routing and multi-node load balancing are unsupported.
 - Supported profiles include VLESS with Reality and Vision, VMess, Trojan, Hysteria 2, Shadowsocks and TUIC. XHTTP profiles are listed but cannot connect with the bundled core.
 - Auto-select ranks servers by latency and checks HTTPS connectivity through up to five candidates. Select UDP-only servers manually if they do not respond to TCP probes.
 - If the core crashes, RestVPN restores the previous proxy settings and tries to reconnect up to five times. Disconnecting cancels recovery. **There is no kill switch.** Traffic may go directly over your network during an interruption.

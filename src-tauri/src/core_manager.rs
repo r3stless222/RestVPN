@@ -29,7 +29,7 @@ pub(crate) fn build_config(
     secret: &str,
 ) -> Result<Value, String> {
     if server.unsupported() {
-        return Err("Эта версия sing-box не поддерживает XHTTP".into());
+        return Err("Профиль не поддерживается ядром".into());
     }
     if !matches!(routing, "global" | "smart" | "proxy") || (tun && routing == "proxy") {
         return Err("Несовместимые режимы маршрутизации и подключения".into());
@@ -233,6 +233,50 @@ impl Controller {
 struct Traffic {
     up: u64,
     down: u64,
+}
+
+// Test a provider group without changing Windows proxy settings or opening
+// multiple TUN interfaces. Only the winning node is used for the real session.
+async fn probe_member(exe: &Path, folder: &Path, node: &Server) -> Result<(), String> {
+    let listener = TcpListener::bind((LOOPBACK, 0)).map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let api = Controller::new()?;
+    let mut config = build_config(node, "proxy", false, api.port, &api.secret)?;
+    config["inbounds"][0]["listen_port"] = json!(port);
+    config["log"]["disabled"] = json!(true);
+    drop(listener);
+    let mut probe = launch(exe, folder, &config).await?;
+    api.wait_ready(&mut probe.child).await?;
+    let result = crate::check_tunnel(port).await;
+    let _ = probe.child.kill().await;
+    result
+}
+
+pub async fn select_member<'a>(
+    exe: &Path,
+    folder: &Path,
+    group: &'a Server,
+) -> Result<&'a Server, String> {
+    use futures_util::{stream, StreamExt};
+    let Some(nodes) = &group.members else {
+        return Ok(group);
+    };
+    tokio::fs::create_dir_all(folder)
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut probes = stream::iter(0..nodes.len())
+        .map(|index| async move {
+            probe_member(exe, folder, &nodes[index])
+                .await
+                .map(|_| index)
+        })
+        .buffer_unordered(3);
+    while let Some(result) = probes.next().await {
+        if let Ok(index) = result {
+            return Ok(&nodes[index]);
+        }
+    }
+    Err(crate::TUNNEL_ERROR.into())
 }
 
 async fn launch(exe: &Path, folder: &Path, config: &Value) -> Result<Session, String> {

@@ -53,6 +53,14 @@ fn reconcile(previous: &[Server], next: &mut [Server], shared: &HashSet<String>)
     ];
     let mut matched = vec![false; next.len()];
     let mut used = HashSet::new();
+    // Keep the selected group across the initial placeholder migration and
+    // provider changes to the first node, even if it is also listed separately.
+    for (i, server) in next.iter().enumerate() {
+        if server.members.is_some() && previous.iter().any(|old| old.id == server.id) {
+            used.insert(server.id.clone());
+            matched[i] = true;
+        }
+    }
     for key in keys {
         let old = unique(previous, key);
         for (key, new_index) in unique(next, key) {

@@ -40,10 +40,20 @@ impl Profile {
             .app_local_data_dir()
             .map_err(|e| e.to_string())?
             .join("run");
+        if let Some(nodes) = &self.server.members {
+            let _ = app.emit(
+                "core-log",
+                format!(
+                    "Автовыбор провайдера. Проверяем узлы через HTTPS ({})",
+                    nodes.len()
+                ),
+            );
+        }
+        let node = crate::core_manager::select_member(&exe, &folder, &self.server).await?;
         let mut core = CoreManager::default();
-        core.start(app, &exe, &folder, &self.server, &self.routing, self.tun)
+        core.start(app, &exe, &folder, node, &self.routing, self.tun)
             .await?;
-        if let Err(message) = check_tunnel().await {
+        if let Err(message) = check_tunnel(PROXY_PORT).await {
             core.stop().await?;
             return Err(message);
         }
