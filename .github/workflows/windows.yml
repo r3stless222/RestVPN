@@ -1,0 +1,41 @@
+name: RestVPN Windows
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: rustup default stable
+      - run: npm ci
+      - run: ./src-tauri/binaries/download-sing-box.ps1
+      - run: cargo fmt --all -- --check
+      - run: cargo check --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test with sing-box on loopback
+        run: |
+          $env:SING_BOX_EXE = (Resolve-Path ./src-tauri/binaries/sing-box.exe).Path
+          cargo test --locked -- --include-ignored --nocapture
+      - run: npm run build:desktop
+      - run: ./scripts/package-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RestVPN-Windows-x64
+          path: |
+            RestVPN-Windows-x64.zip
+            RestVPN-Windows-x64.zip.sha256
+          if-no-files-found: error
