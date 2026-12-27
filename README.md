@@ -1,10 +1,27 @@
 # RestVPN
 
-[Русский](#быстрый-запуск) · [English](#english) · [Releases](https://github.com/r3stless222/RestVPN/releases)
+[Русский](#быстрый-запуск) · [Android](#android) · [English](#english) · [Releases](https://github.com/r3stless222/RestVPN/releases)
 
-Компактный клиент для Windows x64 на Tauri 2, Rust, React, TypeScript и Tailwind CSS 4. Окно 420 × 680 с собственным заголовком и Acrylic. Если Windows не поддерживает эффект, приложение пробует Mica и сохраняет тёмный фон.
+RestVPN — клиент на базе sing-box для **Windows x64** и **Android 10+**. Для подключения нужна своя подписка или ссылка на сервер.
+
+## Android
+
+1. Откройте на телефоне файл `RestVPN-Android-0.3.0.apk` из [Releases](https://github.com/r3stless222/RestVPN/releases) или собственной сборки. Если Android запросит разрешение на установку из этого источника, предоставьте его только на время установки.
+2. Скопируйте HTTPS-ссылку на подписку или ссылку на сервер. В RestVPN нажмите **+ → Вставить из буфера**.
+3. Выберите сервер, нажмите **Подключить** и подтвердите системный запрос VPN. Чтобы проверить выходной адрес, нажмите **Узнать IP**.
+
+[Раздельное туннелирование, HWID и сборка APK](android/README.md)
+
+<details>
+<summary>Android 0.3.0 во время локальной проверки VLESS</summary>
+
+<img src="android/RestVPN-Android.png" width="320" alt="Главный экран RestVPN на Android с графиками скорости">
+
+</details>
 
 ## Быстрый запуск
+
+Версия для Windows x64 использует Tauri 2, Rust, React, TypeScript и Tailwind CSS 4. Окно 420 × 680 с собственным заголовком и Acrylic. Если Windows не поддерживает эффект, приложение пробует Mica и сохраняет тёмный фон.
 
 1. Скачайте `RestVPN-Windows-x64.zip` из раздела **Releases** или из артефактов сборки **Actions**. Если скачали артефакт Actions, распакуйте также вложенный ZIP.
 2. Распакуйте папку целиком. Оставьте `binaries` рядом с `RestVPN.exe`. В архив входят sing-box и правила для умного обхода. Для интерфейса нужен Microsoft Edge WebView2 Runtime.
@@ -64,6 +81,8 @@ GitHub Actions проверяет сборку и сохраняет ZIP с ко
 | Только прокси | Локальный HTTP/SOCKS5 на 127.0.0.1:2080. Для приложений требуется ручная настройка. TUN и системный прокси отключены. |
 | Системный прокси | Применяется к программам, которые используют настройки Windows. Существующие исключения и PAC сохраняются. |
 | TUN | Виртуальный интерфейс и автоматические маршруты. При нехватке прав клиент предложит перезапуск через UAC. |
+
+В настройках TUN откройте «Раздельное туннелирование». В режиме «В обход VPN» выбранные приложения подключаются напрямую. В режиме «Только в VPN» выбранный маршрут действует только для них, остальные подключаются напрямую. «Умный обход» продолжает действовать внутри этого маршрута. Выберите запущенный процесс или введите точное имя файла, например `firefox.exe`. Правило распространяется на все процессы с этим именем. DNS остаётся общим для TUN. Сохранение правил при активном TUN переподключает VPN.
 
 При первом запуске клиент загружает [GeoIP РФ](https://github.com/SagerNet/sing-geoip/tree/rule-set) и [GeoSite РФ](https://github.com/SagerNet/sing-geosite/tree/rule-set). Копии в `%LOCALAPPDATA%\app.restvpn.desktop\run\rules` обновляются раз в сутки. Перед заменой каждую базу проверяет sing-box. Если GitHub недоступен, клиент использует предыдущую исправную копию или файлы из `binaries`. Новые правила применяются при следующем подключении.
 
@@ -128,11 +147,17 @@ cargo test -- --include-ignored
 
 ## English
 
-RestVPN is a portable Windows x64 VPN client powered by sing-box. Import your provider’s subscription, choose a server or let RestVPN select one by latency, and manage the connection from the system tray.
+RestVPN is a sing-box client for **Windows x64** and **Android 10+**. On Windows, the app is portable. Import your provider’s subscription, choose a server or let RestVPN select one by latency, and manage the connection from the system tray.
 
 **You need your own server or subscription.** RestVPN does not provide VPN access.
 
-### Getting started
+### Android installation
+
+Open `RestVPN-Android-0.3.0.apk` from [Releases](https://github.com/r3stless222/RestVPN/releases) or your own build. If prompted, allow installs from that source only for this installation. The Android interface is in Russian. Copy your HTTPS subscription or server link, tap **+ → Вставить из буфера** (Paste), choose a server, and tap **Подключить** (Connect). Approve the Android VPN prompt. Use **Узнать IP** to check your exit IP through the tunnel.
+
+[Android screenshot](android/RestVPN-Android.png) · [Android build guide (Russian)](android/README.md)
+
+### Getting started on Windows
 
 1. Download **RestVPN-Windows-x64.zip** from [Releases](https://github.com/r3stless222/RestVPN/releases). The two source code archives are for developers.
 2. Extract the entire folder and keep the `binaries` directory next to `RestVPN.exe`. The app requires Microsoft Edge WebView2 Runtime.
@@ -150,6 +175,8 @@ RestVPN is a portable Windows x64 VPN client powered by sing-box. Import your pr
 | Proxy only | Provides HTTP and SOCKS5 at `127.0.0.1:2080`. Configure each application manually. |
 | System proxy | Applies Windows proxy settings to applications that honor them. |
 | TUN | Routes traffic through a virtual network adapter. RestVPN prompts for administrator privileges when needed. |
+
+Open **Settings → Split tunneling** in TUN mode. **Bypass VPN** sends selected apps directly to the internet. **VPN only** applies the selected route to those apps and sends everything else directly. Smart bypass still applies to apps using that route. Pick a running process or enter its exact filename, such as `firefox.exe`. Rules apply to all processes with that name. DNS follows the shared TUN configuration. Saving changes reconnects an active TUN session.
 
 Smart bypass uses local DNS for Russian domains or Yandex DNS over HTTPS in TUN mode. Other public names are resolved through DNS over HTTPS inside the VPN. The VPN endpoint itself is resolved directly. Applications that resolve names independently can bypass proxy DNS handling.
 

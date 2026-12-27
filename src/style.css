@@ -1213,6 +1213,20 @@ h3 {
 }
 
 /* Dialogs and sheets */
+.app-tabs button { padding: 0 3px; font-size: 12px; }
+.app-filter {
+  background: rgba(255,255,255,.055);
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 12px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.app-filter:focus { outline: 1px solid var(--ok); }
+.rows.app-processes { max-height: 238px; overflow-y: auto; }
+.app-processes .row { min-height: 39px; font-size: 13px; }
+.app-processes .row[aria-checked="true"] { background: rgba(45,212,191,.08); }
 dialog {
   position: fixed;
   inset: 0;

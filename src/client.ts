@@ -42,7 +42,11 @@ export type Environment = {
 };
 export type Probe = { id: string; ms: number | null };
 export type Speed = { download: number; upload: number };
-export type Mode = { routing: Route; tun: boolean };
+export type Split = { kind: "off" | "include" | "exclude"; apps: string[] };
+export type Mode = { routing: Route; tun: boolean; split?: Split };
+export const runningApps = () => desktop
+  ? invoke<string[]>("running_apps")
+  : Promise.resolve(["chrome.exe", "Discord.exe", "firefox.exe", "Steam.exe", "Telegram.exe"]);
 
 export const wait = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -335,7 +339,7 @@ export async function start(id: string, mode: Mode, alternatives: string[]) {
     await wait(800);
     return id;
   }
-  return invoke<string>("connect", { id, alternatives, ...mode });
+  return invoke<string>("connect", { id, alternatives, mode });
 }
 export async function stop() {
   if (settings.demo) return wait(320);

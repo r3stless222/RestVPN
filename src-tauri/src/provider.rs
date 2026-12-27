@@ -1,3 +1,6 @@
+#[cfg(target_os = "android")]
+use http::HeaderMap;
+#[cfg(not(target_os = "android"))]
 use reqwest::header::HeaderMap;
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -130,6 +133,7 @@ pub fn parse(headers: &HeaderMap, body: &str, source: &Url) -> Metadata {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub fn open_provider_link(url: String) -> Result<(), String> {
     let address = web(&url).ok_or("Недопустимая ссылка")?;

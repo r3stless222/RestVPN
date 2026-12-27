@@ -30,6 +30,8 @@ import {
   desktop,
   openProviderLink,
   showMain,
+  runningApps,
+  type Split,
   type Subscription,
   systemButton,
   type Mode,
@@ -392,6 +394,68 @@ function Journal({ vpn, full = false }: { vpn: Vpn; full?: boolean }) {
   );
 }
 
+function AppRouting({ vpn, close }: { vpn: Vpn; close: () => void }) {
+  const ru = useLang() === "ru";
+  const [split, setSplit] = useState<Split>(vpn.mode.split ?? {kind:"off", apps:[]});
+  const [running, setRunning] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void runningApps().then(setRunning).catch(() => setFailed(true));
+  }, []);
+  const key = (name:string) => name.toLowerCase();
+  const selected = new Set(split.apps.map(key));
+  const input = query.trim().split(/[\\/]/).pop() ?? "";
+  const candidate = /\.exe$/i.test(input) ? input : input + ".exe";
+  const names = new Map([...running,...split.apps].map(name => [key(name),name]));
+  const canAdd = input && candidate.length > 4 && candidate.length <= 255 &&
+    !/[<>:"|?*\u0000-\u001f]/.test(candidate) && !names.has(key(candidate));
+  const results = [...names.values()].filter(name => key(name).includes(key(input)))
+    .sort((a,b) => Number(selected.has(key(b))) - Number(selected.has(key(a))) || a.localeCompare(b));
+  function toggle(name:string) {
+    const apps = selected.has(key(name))
+      ? split.apps.filter(app => key(app) !== key(name))
+      : [...split.apps,name];
+    setSplit({...split,apps});
+  }
+  const labels = ru ? ["Выкл.", "В обход VPN", "Только в VPN"] : ["Off","Bypass VPN","VPN only"];
+  return <Sheet title={ru ? "Раздельное туннелирование" : "Split tunneling"} close={close}>
+    <div className="glass segmented app-tabs">
+      {(["off","exclude","include"] as const).map((kind,i) =>
+        <button key={kind} aria-pressed={split.kind===kind} onClick={()=>setSplit({...split,kind})}>{labels[i]}</button>)}
+    </div>
+    <p className="hint">{split.kind==="off"
+      ? ru ? "Все приложения используют выбранный маршрут TUN." : "All apps follow the selected TUN route."
+      : split.kind==="exclude"
+        ? ru ? "Выбранные приложения идут напрямую. Остальные используют маршрут TUN." : "Selected apps connect directly. Others follow the TUN route."
+        : ru ? "Только выбранные приложения используют маршрут TUN. Остальные идут напрямую." : "Only selected apps follow the TUN route. Others connect directly."}</p>
+    {split.kind!=="off" && <>
+      <input className="app-filter" type="search" value={query} onChange={e=>setQuery(e.target.value)}
+        placeholder={ru ? "Поиск или имя .exe" : "Search or enter an .exe name"}
+        aria-label={ru ? "Имя процесса" : "Process name"} />
+      {failed && <p className="error">{ru ? "Список недоступен. Введите имя вручную." : "List unavailable. Enter a name manually."}</p>}
+      <div className="flex items-center justify-between my-2">
+        <span className="muted text-xs">{ru ? "Выбрано" : "Selected"} · {split.apps.length}/256</span>
+        <button className="text-btn" disabled={!split.apps.length} onClick={()=>setSplit({...split,apps:[]})}>{ru ? "Очистить" : "Clear"}</button>
+      </div>
+      <div className="glass rows app-processes">
+        {canAdd && <button className="row" disabled={split.apps.length>=256} onClick={()=>{toggle(candidate);setQuery("");}}>
+          <Plus size={16}/><span className="truncate">{ru ? "Добавить" : "Add"} {candidate}</span>
+        </button>}
+        {results.map(name => <button key={key(name)} className="row" role="checkbox" aria-checked={selected.has(key(name))}
+          disabled={!selected.has(key(name)) && split.apps.length>=256} onClick={()=>toggle(name)}>
+          <span className="truncate flex-1 text-left" title={name}>{name}</span>
+          {selected.has(key(name)) && <Check size={16} color="var(--ok)"/>}
+        </button>)}
+      </div>
+    </>}
+    <p className="hint">{!vpn.mode.tun ? (ru ? "Правила начнут действовать при включении TUN." : "Rules apply when TUN is enabled.")
+      : vpn.on ? (ru ? "При сохранении VPN переподключится." : "Saving reconnects the VPN.") : null}</p>
+    <button className="primary w-full mt-3" disabled={!!vpn.busy || (split.kind!=="off" && !split.apps.length)}
+      onClick={()=>{close();void vpn.configure({...vpn.mode,split});}}>{ru ? "Сохранить" : "Save"}</button>
+  </Sheet>;
+}
+
 function Settings({
   vpn,
   configure,
@@ -403,6 +467,7 @@ function Settings({
 }) {
   const { mode, env } = vpn;
   const lang = useLang();
+  const [editingApps,setEditingApps]=useState(false);
   return (
     <section className="page">
       <h1>{t("settings.title")}</h1>
@@ -415,6 +480,7 @@ function Settings({
             disabled={!!vpn.busy}
             onClick={() =>
               configure({
+                ...mode,
                 tun,
                 routing: mode.routing === "proxy" ? "global" : mode.routing,
               })
@@ -433,6 +499,13 @@ function Settings({
             : t("settings.hintSystem")}
       </p>
       <div className="glass rows mt-4">
+        <button className="row" disabled={!!vpn.busy} onClick={()=>setEditingApps(true)}>
+          <PanelBottomClose size={18} className="muted"/>
+          <b className="flex-1 text-left">{lang==="ru" ? "Раздельное туннелирование" : "Split tunneling"}</b>
+          <span className="muted text-xs">{mode.split && mode.split.kind!=="off" ? (mode.tun ? mode.split.apps.length : "TUN") : lang==="ru" ? "Выкл." : "Off"}</span>
+          <ChevronRight size={15}/>
+        </button>
+        {editingApps && <AppRouting vpn={vpn} close={()=>setEditingApps(false)}/>}
         <div className="row">
           <Languages size={18} className="muted" />
           <b className="flex-1">{t("settings.language")}</b>
@@ -763,6 +836,7 @@ export default function App() {
                   aria-pressed={vpn.mode.routing === routing}
                   onClick={() =>
                     configure({
+                      ...vpn.mode,
                       routing,
                       tun: routing === "proxy" ? false : vpn.mode.tun,
                     })

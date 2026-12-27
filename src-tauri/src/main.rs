@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod apps;
 mod core_manager;
 mod hwid;
 mod instance;
@@ -68,10 +69,9 @@ async fn connect(
     library: State<'_, Library>,
     id: String,
     alternatives: Vec<String>,
-    routing: String,
-    tun: bool,
+    mode: apps::Mode,
 ) -> Result<String, String> {
-    if tun && !system_proxy::is_admin() {
+    if mode.tun && !system_proxy::is_admin() {
         return Err("Для TUN нужны права администратора".into());
     }
     let mut session = state.connection.lock().await;
@@ -85,8 +85,7 @@ async fn connect(
         let candidate = candidates.next().ok_or("Нет доступных серверов")?;
         let profile = Profile {
             server: library.find(&candidate)?,
-            routing: routing.clone(),
-            tun,
+            mode: mode.clone(),
         };
         match state.start(&profile, &app).await {
             Ok(core) => {
@@ -251,6 +250,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             environment,
+            apps::running_apps,
             connect,
             disconnect,
             probe,

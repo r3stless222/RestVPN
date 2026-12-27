@@ -3,8 +3,10 @@
 use super::{server, text, Server, MAX_SERVERS};
 use serde_json::{json, Value};
 use std::collections::HashSet;
+#[cfg(not(target_os = "android"))]
 use url::Url;
 
+#[cfg(not(target_os = "android"))]
 const LIMIT: usize = 8 * 1024 * 1024;
 const UNAVAILABLE: &str = "Не удалось получить группы серверов провайдера";
 
@@ -24,6 +26,7 @@ pub(super) fn has_placeholders(servers: &[Server]) -> bool {
     })
 }
 
+#[cfg(not(target_os = "android"))]
 pub(super) async fn download(client: &reqwest::Client, url: &Url) -> Result<Value, String> {
     let mut response = client
         .get(url.clone())

@@ -343,10 +343,11 @@ export function useVpn() {
   }
   function configure(options: Mode) {
     return run("mode", async () => {
-      if (on) await disconnect();
+      const reconnect = on && (options.tun || mode.tun || options.routing !== mode.routing);
+      if (reconnect) await disconnect();
       setMode(options);
       api.save(prefix + "mode", options);
-      if (on && server) await connect(server, options, false);
+      if (reconnect && server) await connect(server, options, false);
     });
   }
   function select(s?: Server) {
@@ -434,6 +435,7 @@ export function useVpn() {
     return run("admin", async () => {
       if (on) await disconnect();
       api.save("mode", {
+        ...mode,
         routing: mode.routing === "proxy" ? "global" : mode.routing,
         tun: true,
       });

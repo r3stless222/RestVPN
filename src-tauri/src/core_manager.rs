@@ -409,8 +409,7 @@ impl CoreManager {
         exe: &Path,
         folder: &Path,
         server: &Server,
-        routing: &str,
-        tun: bool,
+        mode: &crate::apps::Mode,
     ) -> Result<(), String> {
         if self.is_running() {
             return Err("Сначала отключите текущее соединение".into());
@@ -418,8 +417,8 @@ impl CoreManager {
         let probe = TcpListener::bind((LOOPBACK, PROXY_PORT))
             .map_err(|_| format!("Локальный порт {PROXY_PORT} уже занят"))?;
         let api = Controller::new()?;
-        let mut config = build_config(server, routing, tun, api.port, &api.secret)?;
-        if routing == "smart" {
+        let mut config = session_config(server, mode, api.port, &api.secret)?;
+        if mode.routing == "smart" {
             let paths = rules::paths(exe, folder).await?;
             for (item, path) in config["route"]["rule_set"]
                 .as_array_mut()
@@ -461,6 +460,24 @@ impl CoreManager {
         self.session = None;
         Ok(())
     }
+}
+
+fn session_config(
+    server: &Server,
+    mode: &crate::apps::Mode,
+    port: u16,
+    secret: &str,
+) -> Result<Value, String> {
+    let mut config = build_config(server, &mode.routing, mode.tun, port, secret)?;
+    if let Some(rule) = mode.bypass()? {
+        let rules = config["route"]["rules"].as_array_mut().unwrap();
+        let position = rules
+            .iter()
+            .position(|r| r["ip_is_private"] == true)
+            .unwrap();
+        rules.insert(position + 1, rule);
+    }
+    Ok(config)
 }
 
 #[cfg(test)]
@@ -534,7 +551,29 @@ mod tests {
                     crate::parser::parse_payload(&format!("hy2://test@{host}:443?sni=example.org"))
                         .unwrap()
                         .remove(0);
-                let config = build_config(&server, routing, tun, 9988, "test").unwrap();
+                use crate::apps::{Mode, Split};
+                let apps = vec!["chrome.exe".into(), "Example App.exe".into()];
+                let split = match host {
+                    "example.org" => Split::Include { apps },
+                    "203.0.113.1" => Split::Exclude { apps },
+                    _ => Split::Off,
+                };
+                let mode = Mode {
+                    routing: routing.into(),
+                    tun,
+                    split: Some(split),
+                };
+                let config = session_config(&server, &mode, 9988, "test").unwrap();
+                let filter = config["route"]["rules"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|r| r["type"] == "logical");
+                assert_eq!(filter.is_some(), tun && host != "[2001:db8::1]");
+                if let Some(r) = filter {
+                    assert_eq!(r["rules"][0]["inbound"][0], "tun-in");
+                    assert_eq!(r["rules"][1]["invert"], host == "example.org");
+                }
                 // Only synthetic profiles are written to disk by this test.
                 tokio::fs::write(&file, config.to_string()).await.unwrap();
                 let out = Command::new(&exe)

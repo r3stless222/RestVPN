@@ -4,10 +4,22 @@ use base64::{engine::general_purpose, Engine as _};
 use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashSet, net::IpAddr, time::Duration};
+#[cfg(not(target_os = "android"))]
+use std::time::Duration;
+use std::{collections::HashSet, net::IpAddr};
 use url::Url;
 use uuid::Uuid;
+#[path = "parser/groups.rs"]
 mod groups;
+#[cfg(target_os = "android")]
+pub fn expand(nodes: &mut [Server], extra: &str) -> bool {
+    if !groups::has_placeholders(nodes) {
+        return true;
+    }
+    // Drop unresolved panel markers even when the JSON request fails.
+    let json = serde_json::from_str(extra).unwrap_or_else(|_| json!([]));
+    groups::merge(nodes, &json).is_ok()
+}
 
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_SERVERS: usize = 1_000;
@@ -50,6 +62,7 @@ pub fn hwid_notice(server: &Server) -> bool {
 
 /// Fetch only the URL the user supplied. Never follow URLs embedded in a feed.
 /// Don't include reqwest errors in messages: they may contain an access token.
+#[cfg(not(target_os = "android"))]
 pub async fn fetch_subscription(
     url: &str,
 ) -> Result<(Vec<Server>, crate::provider::Metadata), String> {

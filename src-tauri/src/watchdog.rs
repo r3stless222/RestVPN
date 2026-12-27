@@ -22,13 +22,12 @@ use tokio::{
 #[derive(Clone)]
 pub struct Profile {
     pub server: Server,
-    pub routing: String,
-    pub tun: bool,
+    pub mode: crate::apps::Mode,
 }
 
 impl Profile {
     pub async fn start(&self, app: &AppHandle) -> Result<CoreManager, String> {
-        if self.tun && !system_proxy::is_admin() {
+        if self.mode.tun && !system_proxy::is_admin() {
             return Err("Для TUN нужны права администратора".into());
         }
         let exe = executable(app)?;
@@ -51,8 +50,7 @@ impl Profile {
         }
         let node = crate::core_manager::select_member(&exe, &folder, &self.server).await?;
         let mut core = CoreManager::default();
-        core.start(app, &exe, &folder, node, &self.routing, self.tun)
-            .await?;
+        core.start(app, &exe, &folder, node, &self.mode).await?;
         if let Err(message) = check_tunnel(PROXY_PORT).await {
             core.stop().await?;
             return Err(message);
@@ -77,7 +75,7 @@ impl Connection {
         }
         // Only install the registry override after the replacement has been
         // verified. Dropping a failed/cancelled core closes its Windows job.
-        if !profile.tun && profile.routing != "proxy" {
+        if !profile.mode.tun && profile.mode.routing != "proxy" {
             self.proxy = Some(ProxyGuard::enable(PROXY_PORT)?);
         }
         self.core = core;

@@ -1,0 +1,16 @@
+RestVPN 0.3.0 • Android
+https://github.com/r3stless222/RestVPN
+
+sing-box 1.14.11
+https://github.com/SagerNet/sing-box/tree/dd41fd809165ededc39f55d8017713cc7a223b30
+Build flags and toolchain versions are specified in android/build.ps1.
+
+HEV Socks5 Tunnel and submodules
+https://github.com/heiher/hev-socks5-tunnel/tree/b6a06542a08ab274074513228b8cb59bb03411eb
+
+Manrope variable font
+https://github.com/google/fonts/tree/main/ofl/manrope
+
+Binary route rules
+https://github.com/SagerNet/sing-geoip/tree/rule-set
+https://github.com/SagerNet/sing-geosite/tree/rule-set
